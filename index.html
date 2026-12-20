@@ -1,1 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local Farmer Market Information System</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #f2f7ef; margin: 0; }
+  header { background: #2f7d32; color: white; padding: 20px; text-align: center; }
+  .container { max-width: 900px; margin: 20px auto; padding: 0 15px; }
+  h2 { color: #2f7d32; }
+  input, select { padding: 8px; margin: 4px 0; width: 100%; box-sizing: border-box; }
+  button { background: #2f7d32; color: white; border: none; padding: 10px 16px; cursor: pointer; border-radius: 5px; }
+  .box { background: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+  th { background: #e3f1df; }
+  #msg { color: #b00020; }
+</style>
+</head>
+<body>
 
+<header>
+  <h1>Local Farmer Market Information System</h1>
+  <p>Find fresh produce, prices and market timings</p>
+</header>
+
+<div class="container">
+
+  <div class="box">
+    <h2>Market Timings</h2>
+    <table>
+      <thead><tr><th>Market</th><th>Area</th><th>Days</th><th>Time</th></tr></thead>
+      <tbody id="marketList"></tbody>
+    </table>
+  </div>
+
+  <div class="box">
+    <h2>Add Produce (Farmers)</h2>
+    <input id="name" placeholder="Produce name (e.g. Tomatoes)">
+    <select id="category">
+      <option>Vegetables</option>
+      <option>Fruits</option>
+      <option>Grains</option>
+      <option>Dairy</option>
+    </select>
+    <input id="price" type="number" placeholder="Price in Rs per kg">
+    <input id="farmer" placeholder="Farmer name">
+    <input id="phone" placeholder="Phone number (10 digits)">
+    <select id="marketId"></select>
+    <button onclick="addProduct()">Add Produce</button>
+    <p id="msg"></p>
+  </div>
+
+  <div class="box">
+    <h2>Available Produce</h2>
+    <input id="search" placeholder="Search produce..." oninput="loadProducts()">
+    <table>
+      <thead>
+        <tr><th>Produce</th><th>Category</th><th>Price (Rs/kg)</th><th>Farmer</th><th>Phone</th><th>Market</th><th>Action</th></tr>
+      </thead>
+      <tbody id="list"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+  var markets = [];
+
+  function esc(text) {
+    var d = document.createElement("div");
+    d.textContent = text;
+    return d.innerHTML;
+  }
+
+  function marketName(id) {
+    for (var i = 0; i < markets.length; i++) {
+      if (markets[i].id === id) return markets[i].name;
+    }
+    return "-";
+  }
+
+  async function loadMarkets() {
+    var res = await fetch("/api/markets");
+    markets = await res.json();
+
+    var rows = "";
+    var options = "";
+    markets.forEach(function (m) {
+      rows += "<tr><td>" + esc(m.name) + "</td><td>" + esc(m.area) + "</td><td>" +
+              esc(m.days) + "</td><td>" + esc(m.time) + "</td></tr>";
+      options += "<option value='" + m.id + "'>" + esc(m.name) + "</option>";
+    });
+    document.getElementById("marketList").innerHTML = rows;
+    document.getElementById("marketId").innerHTML = options;
+  }
+
+  async function loadProducts() {
+    var search = document.getElementById("search").value;
+    var res = await fetch("/api/products?search=" + encodeURIComponent(search));
+    var products = await res.json();
+
+    var rows = "";
+    products.forEach(function (p) {
+      rows += "<tr><td>" + esc(p.name) + "</td><td>" + esc(p.category) + "</td><td>" +
+              esc(p.price) + "</td><td>" + esc(p.farmer) + "</td><td>" + esc(p.phone) +
+              "</td><td>" + esc(marketName(p.marketId)) +
+              "</td><td><button onclick='deleteProduct(" + p.id + ")'>Delete</button></td></tr>";
+    });
+    document.getElementById("list").innerHTML = rows;
+  }
+
+  async function addProduct() {
+    var body = new URLSearchParams({
+      name: document.getElementById("name").value,
+      category: document.getElementById("category").value,
+      price: document.getElementById("price").value,
+      farmer: document.getElementById("farmer").value,
+      phone: document.getElementById("phone").value,
+      marketId: document.getElementById("marketId").value
+    });
+
+    var res = await fetch("/api/products", { method: "POST", body: body });
+    var data = await res.json();
+
+    if (!res.ok) {
+      document.getElementById("msg").textContent = data.error;
+      return;
+    }
+
+    document.getElementById("msg").textContent = "";
+    ["name", "price", "farmer", "phone"].forEach(function (id) {
+      document.getElementById(id).value = "";
+    });
+    loadProducts();
+  }
+
+  async function deleteProduct(id) {
+    await fetch("/api/products/" + id, { method: "DELETE" });
+    loadProducts();
+  }
+
+  loadMarkets().then(loadProducts);
+</script>
+
+</body>
+</html>
