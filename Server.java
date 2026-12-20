@@ -23,7 +23,9 @@ public class Server {
         int marketId;
     }
 
-    static final int PORT = 3000;
+    static final int PORT = Integer.parseInt(
+    System.getenv().getOrDefault("PORT", "3000")
+);
     static final Path DB_FILE = Path.of("data.txt");
     static final Path INDEX_FILE = Path.of("public", "index.html");
 
